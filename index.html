@@ -1,0 +1,34 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Menajer Arena</title><style>
+body{margin:0 auto;max-width:720px;padding:16px;font:15px system-ui;background:#0d1512;color:#e8f2ec}
+h1{color:#4ade80}section{background:#16221d;border-radius:12px;padding:14px;margin:12px 0;overflow-x:auto}
+input,select,button{font:inherit;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #355044;background:#0d1512;color:inherit}
+button{background:#4ade80;color:#06210f;font-weight:600}table{width:100%;border-collapse:collapse}td,th{padding:4px;text-align:left;white-space:nowrap}
+.sc{font-size:22px;text-align:center}</style><h1>⚽ Menajer Arena</h1><main id="m"></main><script>
+const m=document.getElementById('m');let tok=localStorage.tok||'';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(p,b){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:b&&JSON.stringify(b)});
+ const d=await r.json();if(!r.ok){if(r.status===401){tok='';delete localStorage.tok}throw Error(d.error)}return d}
+const val=id=>document.getElementById(id).value;
+const table=(h,rows)=>'<table><tr>'+h.map(x=>'<th>'+x).join('')+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)).join('')).join('')+'</table>';
+function login(){m.innerHTML='<section><input id="n" placeholder="Kullanıcı adı"><input id="p" type="password" placeholder="Şifre (8+)"><input id="t" placeholder="Takım adı (kayıt için)"><br><button onclick="auth(\'login\')">Giriş</button> <button onclick="auth(\'register\')">Kayıt ol</button></section>'}
+async function auth(k){try{tok=localStorage.tok=(await api(k,{name:val('n'),password:val('p'),teamName:val('t')})).token;home()}catch(e){alert(e.message)}}
+const opt=(l,s)=>l.map(x=>'<option'+(x===s?' selected':'')+'>'+x).join('');
+async function home(){if(!tok)return login();try{
+ const [me,lb,ms]=await Promise.all([api('me'),api('leaderboard'),api('matches')]),t=me.team;
+ m.innerHTML='<section><b>'+esc(t.name)+'</b> · '+esc(me.name)+' · Puan '+me.elo+' · '+me.w+'G '+me.d+'B '+me.l+'M<br>Diziliş <select id="f">'+opt(['4-4-2','4-3-3','3-5-2','5-3-2'],t.formation)+'</select> Anlayış <select id="a">'+opt(['savunma','dengeli','hucum'],t.mentality)+'</select> <button onclick="tactics()">Kaydet</button></section>'
+ +'<section><input id="o" placeholder="Rakibin kullanıcı adı"> <button onclick="play()">Maç oyna</button></section><div id="r"></div>'
+ +'<section><h3>Son maçlar</h3>'+ms.map((x,i)=>'<p><button onclick="show('+i+')">Detay</button> '+esc(x.names[0])+' '+x.score.join(' - ')+' '+esc(x.names[1])).join('')+'</section>'
+ +'<section><h3>Kadro</h3>'+table(['Oyuncu','Mv','Hüc','Sav','Pas','Hız','Şut','Fiz','Day','Kal'],t.players.map(p=>[p.name,p.pos,p.hu,p.de,p.pa,p.hz,p.su,p.fz,p.da,p.ka]))+'</section>'
+ +'<section><h3>Liderlik</h3>'+table(['Menajer','Puan','G','B','M'],lb.map(u=>[u.name,u.elo,u.w,u.d,u.l]))+'</section>';
+ window.ms=ms}catch(e){if(!tok)login();else alert(e.message)}}
+async function tactics(){await api('tactics',{formation:val('f'),mentality:val('a')});alert('Kaydedildi')}
+async function play(){try{const x=await api('match',{opponent:val('o').trim()});await home();render(x)}catch(e){alert(e.message)}}
+function show(i){render(ms[i])}
+const L={gol:'⚽ Gol',sari:'🟨 Sarı kart',kirmizi:'🟥 Kırmızı kart',sakatlik:'🚑 Sakatlık',degisiklik:'🔁 Oyuna girdi',penalti:'🎯 Penaltı',penaltiKacti:'❌ Penaltı kaçtı'};
+function render(x){const r=document.getElementById('r');const S={topla:'Topla oynama %',sut:'Şut',isabet:'İsabetli şut',pas:'Pas',isabetliPas:'İsabetli pas',korner:'Korner',faul:'Faul',sari:'Sarı',kirmizi:'Kırmızı',kurtaris:'Kurtarış',penalti:'Penaltı'};
+ r.innerHTML='<section><div class="sc">'+esc(x.names[0])+' <b>'+x.score.join(' - ')+'</b> '+esc(x.names[1])+'</div>'
+ +table(['İstatistik',x.names[0],x.names[1]].map(esc),Object.keys(S).map(k=>[S[k],x.stats[0][k],x.stats[1][k]]))
+ +x.events.map(e=>'<div>'+e.min+"' "+L[e.type]+': '+esc(e.player)+(e.assist?' (asist: '+esc(e.assist)+')':'')+' – '+esc(x.names[e.team])+'</div>').join('')+'<small>Tohum: '+x.seed+'</small></section>';r.scrollIntoView()}
+home();
+</script></html>
